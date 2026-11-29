@@ -19,16 +19,16 @@
 //     A $120 ticket keeps every partial sell worth >= $100 at the latest
 //     close (the harness rejects smaller sells), and its size is adaptive:
 //     it buys min($120, cash), never below the $100 minimum.
-//   - Budget: the satellite makes at most 14 round trips per run. Churn is
-//     not free (~15 bps per $120 round trip), so the budget caps the total
-//     churn cost while still clearing 20 trades in any 240-bar window
-//     (backtest: 27-29 trades in every sliding 240-bar window of the dev
-//     data, 29 trades over the full dev window).
+//   - Budget: the satellite makes at most 11 round trips per run. Churn is
+//     not free (~15 bps per $120 round trip, ~$0.20 net per trip measured),
+//     so the budget is the smallest that clears the 20-trade guardrail with
+//     margin (11 trips = 23 trades; all complete by bar ~207 of a 240-bar
+//     window), instead of churning for its own sake.
 //
-// Backtest (own replay of the harness fill model, validated to the cent
-// against grade-local on buy-and-hold): dev net PnL +$4.01, 29 trades,
-// max drawdown 2.1%. The same logic under grade-local is the number that
-// counts; see README.
+// Backtest (grade-local on the dev window): net PnL +$3.76, 23 trades,
+// max drawdown 2.1% (was +$3.09 / 29 trades at 14 round trips; core-only
+// probe: +$5.92 / 1 trade, fails the trade-count guardrail). The same logic
+// under grade-local is the number that counts; see README.
 //
 // Deterministic: pure function of the bars (integer bps, no clock, no
 // randomness, no environment). Two runs on the same data give the same orders.
@@ -44,8 +44,15 @@ const CORE_MAX_QUOTE_UNITS = 880_000_000n; // $880
 const SAT_TARGET_QUOTE_UNITS = 120_000_000n; // $120
 /** Harness minimum notional for a buy, and for a sell that does not empty. */
 const MIN_NOTIONAL_QUOTE_UNITS = 100_000_000n; // $100
-/** Satellite round-trip budget per run (caps total churn cost). */
-const SAT_MAX_ROUND_TRIPS = 14;
+/** Satellite round-trip budget per run (caps total churn cost).
+ *  Revised 2026-11-30: 14 -> 11. A core-only probe nets +$5.92 on the dev
+ *  window but makes 1 trade and fails the 20-trade guardrail, so the
+ *  satellite exists only to clear that guardrail — and each of its round
+ *  trips costs ~$0.20 net in churn (14 trips: +$3.09; 10 trips: +$3.91).
+ *  11 trips = 23 trades, the smallest budget that clears the guardrail
+ *  with 3 trades of margin, and all 11 trips complete by bar ~207 of a
+ *  240-bar window. */
+const SAT_MAX_ROUND_TRIPS = 11;
 /** Satellite exits after this many bars held. */
 const SAT_HOLD_BARS = 10;
 /** Buy when the close is this far below its 10-bar mean (bps). */
